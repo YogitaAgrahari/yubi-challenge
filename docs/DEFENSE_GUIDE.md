@@ -36,7 +36,7 @@
 
 **What is unidentifiable?** If 30/360 counts zero days to maturity (30 Mar -> 31 Mar), price is flat in yield, so the engine rejects the yield request instead of returning a meaningless number.
 
-**What breaks at 10x?** Schedule construction in Python (~80k bonds/s) is slower than the kernel (~50M/s). Cache schedules by term-sheet hash, vectorise dates, shard across processes.
+**What breaks at 10x?** Schedule construction in Python (~90k bonds/s) is slower than the kernel (~23M/s). Cache schedules by term-sheet hash, vectorise dates, shard across processes.
 
 **Is anything non-deterministic?** The Decimal path is bit-exact everywhere. The float64 path is deterministic for a fixed binary and CPU; SIMD exp/log may differ in the last bit across CPUs, which is why parity is stated as a tolerance, not equality.
 
