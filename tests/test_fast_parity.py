@@ -2,7 +2,7 @@
 from datetime import date
 
 import numpy as np
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from bondengine import Bond, price_from_yield, remaining_flows, yield_from_price
@@ -22,10 +22,11 @@ def test_dirty_price_parity(bs, y):
     assert abs(float(ref.clean) - clean_from_yield(book, np.array([float(y)]))[0]) <= 1e-9
 
 
-@settings(max_examples=60)
 @given(bond_and_settle(), yields)
 def test_yield_solver_parity(bs, y):
     bond, settle = bs
+    fl = remaining_flows(bond, settle)
+    assume(not (fl.n == 1 and fl.w == 0))       # flat price: yield unidentifiable (tested below)
     ref = price_from_yield(bond, settle, y)
     book = BondBook.from_bonds([bond], [settle])
     got = yield_from_dirty(book, np.array([float(ref.dirty)]))[0]
@@ -34,7 +35,6 @@ def test_yield_solver_parity(bs, y):
     assert abs(repriced - float(ref.dirty)) <= 1e-9
 
 
-@settings(max_examples=60)
 @given(bond_and_settle(min_tenor_days=60), yields)
 def test_bump_risk_parity(bs, y):
     bond, settle = bs

@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal, localcontext
 
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 import pytest
@@ -89,7 +89,6 @@ def test_bit_identical_repeat_runs(bs, y):
     assert a == b and str(a.dirty) == str(b.dirty)
 
 
-@settings(max_examples=60)
 @given(bond_and_settle(), st.integers(min_value=1, max_value=400000))
 def test_arbitrary_clean_prices_round_trip(bs, price_millis):
     """Solver robustness: any attainable clean price in (0.001, 400] must invert exactly."""
@@ -112,3 +111,7 @@ def test_zero_day_count_time_to_maturity_is_rejected_not_mis_solved():
     assert price_from_yield(b, s, "0.05").dirty == 100
     with pytest.raises(ValueError, match="not identifiable"):
         yield_from_price(b, s, 100)
+    # The NumPy path must agree: no yield, so NaN (never a made-up number).
+    import numpy as np
+    from bondengine.fast import BondBook, yield_from_dirty
+    assert np.isnan(yield_from_dirty(BondBook.from_bonds([b], [s]), np.array([100.0])))[0]
