@@ -1,9 +1,9 @@
 # Problem 1 – High-Precision Bond Pricing Engine
 
-**Candidate Name:** [Full Name]
-**Institution & Roll Identifier:** VIT Vellore | [Roll Number]
-**GitHub Repository Link:** [URL]
-**Target Commit Hash:** [SHA]
+**Candidate Name:** Yogita Agrahari
+**Institution & Roll Identifier:** VIT Vellore | 23BCE2285
+**GitHub Repository Link:** https://github.com/YogitaAgrahari/yubi-challenge
+**Target Commit Hash:** cbb2fed68fc5471499d60ed3e9a7866d53f1b6da
 
 ## 1. Problem Definition
 Price fixed-rate bonds deterministically from term sheets and market data: day counts, coupon schedules (stubs, month-ends, business-day rolls), clean/dirty price, accrued interest, yield, risk, curve valuation and price elasticity of demand, at high throughput and bit-for-bit reproducibly.
