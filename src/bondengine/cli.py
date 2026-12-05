@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         return args.fn(args)
-    except (ValueError, RuntimeError, KeyError) as exc:
+    except (ValueError, RuntimeError, KeyError, ArithmeticError) as exc:  # Decimal("abc") etc.
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

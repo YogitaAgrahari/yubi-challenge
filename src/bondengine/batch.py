@@ -14,6 +14,7 @@ from .pricing import price_bond
 OUT_FIELDS = ["id", "settlement", "clean", "dirty", "accrued", "ytm_pct", "macaulay", "modified",
               "convexity", "dv01", "yield_elasticity", "error"]
 _TRUE = {"1", "true", "yes", "y", "t"}
+REQUIRED = ("issue", "maturity", "coupon_pct", "freq", "day_count", "quote_type", "quote")
 
 
 def _flag(text: str) -> bool:
@@ -38,6 +39,11 @@ def price_row(row: dict[str, str], default_settle: date | None = None) -> dict[s
     out = {k: "" for k in OUT_FIELDS}
     out["id"] = row.get("id", "")
     try:
+        # csv.DictReader fills a short row's missing cells with None; reject it here, with a
+        # reason, rather than letting a TypeError escape and abort the whole batch.
+        missing = [k for k in REQUIRED if not (row.get(k) or "").strip()]
+        if missing:
+            raise ValueError(f"missing value for {', '.join(missing)}")
         bond = row_to_bond(row)
         settle = date.fromisoformat(row["settlement"]) if row.get("settlement") else default_settle
         if settle is None:

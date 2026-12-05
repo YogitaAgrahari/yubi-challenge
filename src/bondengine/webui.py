@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             self._send(200, json.dumps(compute(body)).encode(), "application/json")
-        except (ValueError, KeyError, ArithmeticError, RuntimeError) as exc:
+        except (ValueError, KeyError, TypeError, ArithmeticError, RuntimeError) as exc:
             self._send(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode(), "application/json")
 
     def log_message(self, *args) -> None:  # keep the console quiet
