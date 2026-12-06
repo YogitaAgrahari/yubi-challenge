@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bond Pricing Engine</title>
+<style>
+:root{color-scheme:light;
+  --bg:#f5f6f8;--surface-1:#ffffff;--surface-2:#f0f2f5;--border:#dde1e7;
+  --text-primary:#191919;--text-secondary:#5e6673;--accent:#1f5fd1;--accent-ink:#ffffff;
+  --series-1:#257de0;--series-2:#f47230;--grid:#e8ebef;
+  --good:#0f7a2a;--good-bg:#e7f5ea;--bad:#b3261e;--bad-bg:#fdecea}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+  --bg:#111214;--surface-1:#191919;--surface-2:#222326;--border:#33363b;
+  --text-primary:#efefef;--text-secondary:#9c9c9c;--accent:#4d8cf0;--accent-ink:#0b0c0e;
+  --series-1:#338ced;--series-2:#e76624;--grid:#2a2c30;
+  --good:#3fbf62;--good-bg:#15291b;--bad:#f2867f;--bad-bg:#2e1715}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:1.35rem;margin:0}
+.sub{color:var(--text-secondary);font-size:.85rem}
+.grid{display:grid;grid-template-columns:370px 1fr;gap:18px;align-items:start}
+@media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+.grid>*{min-width:0}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.card h2{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary);margin:0 0 12px;font-weight:600}
+.stack{display:flex;flex-direction:column;gap:18px}.stack>[hidden]{display:none}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--text-secondary)}
+input,select{max-width:100%;font:inherit;color:var(--text-primary);background:var(--surface-1);padding:.45rem .55rem;border:1px solid var(--border);border-radius:7px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+form .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+details.adv{margin-top:10px;font-size:.82rem}
+details.adv summary{cursor:pointer;color:var(--text-secondary)}
+.checks{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+.checks label{flex-direction:row;align-items:center;gap:6px;color:var(--text-primary);font-size:.85rem}
+button{font:inherit;border:0;border-radius:8px;padding:.6rem .9rem;cursor:pointer}
+.primary{width:100%;margin-top:14px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.ghost{background:var(--surface-2);color:var(--text-primary);border:1px solid var(--border)}
+.ghost[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.note{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:.84rem;margin-top:10px}
+.note b{display:block;margin-bottom:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpis.risk{grid-template-columns:repeat(5,1fr)}
+@media (max-width:640px){.kpis,.kpis.risk{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--surface-2);border-radius:9px;padding:10px 12px}
+.kpi .k{font-size:.74rem;color:var(--text-secondary)}
+.kpi .v{font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px;word-break:break-all}
+.kpi.hero .v{font-size:1.5rem}
+.meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--text-secondary);font-size:.8rem;margin-top:10px}
+.verify{display:flex;flex-direction:column;gap:6px}
+.vrow{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;font-size:.86rem}
+.vrow.ok{background:var(--good-bg)}.vrow.no{background:var(--bad-bg)}
+.vrow .ic{font-weight:700;width:1.1em;flex:none}
+.vrow.ok .ic{color:var(--good)}.vrow.no .ic{color:var(--bad)}
+.vrow small{color:var(--text-secondary);display:block}
+.err{display:none;background:var(--bad-bg);color:var(--text-primary);border-left:4px solid var(--bad);padding:10px 12px;border-radius:6px;font-size:.88rem}
+.err b{color:var(--bad)}
+.empty{color:var(--text-secondary);font-size:.9rem}
+.chartwrap{position:relative}
+#chart{display:block;width:100%;height:auto}
+.legend svg,.tip svg{flex:none}
+.legend{display:flex;gap:16px;font-size:.8rem;color:var(--text-secondary);margin-bottom:6px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:.8rem;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;min-width:170px}
+.tip .row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .row strong{font-variant-numeric:tabular-nums}
+.tip .row span{color:var(--text-secondary);display:inline-flex;align-items:center;gap:5px}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums}
+th{color:var(--text-secondary);font-weight:600;font-size:.75rem}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:600;border-bottom:0}
+.scroll{max-height:320px;overflow:auto;max-width:100%}
+.adj{color:var(--text-secondary);font-size:.75rem}
+details.data{margin-top:8px;font-size:.82rem}details.data summary{cursor:pointer;color:var(--text-secondary)}
+.speedbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+</style>
+<body>
+<div class="app">
+<header>
+  <div><h1>Bond Pricing Engine</h1>
+  <div class="sub">Exact 50-digit Decimal reference path · vectorised NumPy fast path · deterministic</div></div>
+</header>
+
+<div class="grid">
+<div class="stack">
+  <section class="card">
+    <h2>Demo case</h2>
+    <select id="preset" aria-label="Demo case"></select>
+    <div class="note" id="talk"></div>
+  </section>
+
+  <section class="card">
+    <h2>Term sheet &amp; quote</h2>
+    <form id="f">
+      <div class="fields">
+        <label>Issue date<input name="issue" type="date" required></label>
+        <label>Maturity<input name="maturity" type="date" required></label>
+        <label>Coupon (% p.a.)<input name="coupon_pct" inputmode="decimal" required></label>
+        <label>Frequency<select name="freq"><option value="1">Annual<option value="2">Semi-annual<option value="4">Quarterly<option value="12">Monthly</select></label>
+        <label class="full">Day count<select name="day_count">
+          <option>30/360</option><option>30E/360</option><option>ACT/360</option><option>ACT/365F</option>
+          <option>ACT/ACT ISDA</option><option>ACT/ACT ICMA</option></select></label>
+        <label>Settlement<input name="settlement" type="date" required></label>
+        <label>Quote type<select name="quote_type"><option value="ytm">Yield (%)</option><option value="clean">Clean price</option><option value="dirty">Dirty price</option></select></label>
+        <label class="full">Quote<input name="quote" inputmode="decimal" required></label>
+      </div>
+      <details class="adv"><summary>Schedule conventions</summary>
+        <div class="checks">
+          <label><input type="checkbox" name="eom"> End-of-month rolls</label>
+          <label><input type="checkbox" name="long_first_stub"> Long first stub</label>
+        </div>
+        <label style="margin-top:10px">Business-day convention<select name="bdc">
+          <option value="ModifiedFollowing">Modified Following</option><option value="Following">Following</option>
+          <option value="Preceding">Preceding</option><option value="ModifiedPreceding">Modified Preceding</option>
+          <option value="Unadjusted">Unadjusted</option></select></label>
+      </details>
+      <button class="primary" type="submit">Price bond</button>
+    </form>
+  </section>
+</div>
+
+<div class="stack">
+  <div class="err" id="err" role="alert"></div>
+  <section class="card" id="verifyCard" hidden><h2>Verification</h2><div class="verify" id="verify"></div></section>
+
+  <section class="card">
+    <h2>Price &amp; yield</h2>
+    <div id="results"><p class="empty">Pick a demo case or enter a term sheet, then press <b>Price bond</b>.</p></div>
+  </section>
+
+  <section class="card" id="chartCard" hidden>
+    <h2>Price–yield curve (clean price)</h2>
+    <div class="legend" id="legend"></div>
+    <div class="chartwrap"><svg id="chart" viewBox="0 0 680 300" role="img" aria-label="Clean price against yield"></svg><div class="tip" id="tip"></div></div>
+    <details class="data"><summary>Show chart data</summary><div class="scroll"><table id="chartTable"></table></div></details>
+  </section>
+
+  <section class="card" id="flowsCard" hidden>
+    <h2>Remaining cash flows (per 100 face)</h2>
+    <div class="scroll"><table id="flows"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Throughput — NumPy kernel</h2>
+    <div class="speedbtns" id="speedbtns">
+      <button class="ghost" data-n="10000">10,000 bonds</button>
+      <button class="ghost" data-n="100000">100,000 bonds</button>
+      <button class="ghost" data-n="1000000">1,000,000 bonds</button>
+    </div>
+    <div id="speed"><p class="empty">Reprice a synthetic book and check it against the exact Decimal path.</p></div>
+  </section>
+</div>
+</div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, text) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text; return e; };
+const SVGNS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text; return e; };
+
+// ---- Demo cases. "checks" compare against independent references (Excel docs, closed forms).
+const ZERO_5Y = 100 / Math.pow(1.025, 10);   // 100 / (1 + 5%/2)^10
+const PRESETS = [
+ {id:"excel-price", name:"1 · Matches Excel PRICE",
+  f:{issue:"2007-11-15",maturity:"2017-11-15",coupon_pct:"5.75",freq:"2",day_count:"30/360",settlement:"2008-02-15",quote_type:"ytm",quote:"6.5"},
+  talk:"Microsoft's documented PRICE example. Same inputs, same answer to 8 decimals: the engine is exact, not approximately right.",
+  checks:[{k:"clean",label:"Clean price",ref:94.63436162,tol:5e-7,src:"Excel PRICE documentation: 94.63436162"}]},
+ {id:"excel-yield", name:"2 · Matches Excel YIELD (price → yield)",
+  f:{issue:"2007-11-15",maturity:"2016-11-15",coupon_pct:"5.75",freq:"2",day_count:"30/360",settlement:"2008-02-15",quote_type:"clean",quote:"95.04287"},
+  talk:"The inverse problem: given a price, solve the yield with a safeguarded Newton solver (always converges, since price falls as yield rises).",
+  checks:[{k:"ytm_pct",label:"Yield %",ref:6.5,tol:1e-5,src:"Excel YIELD documentation: 6.5% (price quoted to 5 dp)"}]},
+ {id:"excel-dur", name:"3 · Matches Excel DURATION / MDURATION",
+  f:{issue:"2007-07-01",maturity:"2016-01-01",coupon_pct:"8",freq:"2",day_count:"ACT/ACT ICMA",settlement:"2008-01-01",quote_type:"ytm",quote:"9"},
+  talk:"Risk measures, not just price: Macaulay and modified duration agree with Excel's published values.",
+  checks:[{k:"macaulay",label:"Macaulay duration",ref:5.993775,tol:5e-7,src:"Excel DURATION: 5.993775"},
+          {k:"modified",label:"Modified duration",ref:5.73567,tol:5e-6,src:"Excel MDURATION: 5.73567"}]},
+ {id:"par", name:"4 · Par bond: yield = coupon ⇒ 100",
+  f:{issue:"2020-01-15",maturity:"2030-01-15",coupon_pct:"6",freq:"1",day_count:"30/360",settlement:"2021-01-15",quote_type:"ytm",quote:"6"},
+  talk:"A core invariant, tested on thousands of random bonds: on a coupon date, if yield equals coupon the price is exactly 100 with zero accrued.",
+  checks:[{k:"clean",label:"Clean price",ref:100,tol:5e-7,src:"Par identity"},{k:"accrued",label:"Accrued",ref:0,tol:5e-7,src:"Coupon date"}]},
+ {id:"zero", name:"5 · Zero-coupon closed form",
+  f:{issue:"2020-01-15",maturity:"2025-01-15",coupon_pct:"0",freq:"2",day_count:"30/360",settlement:"2020-01-15",quote_type:"ytm",quote:"5"},
+  talk:"No special case for zero coupons: the general pricer reproduces 100/(1.025)^10, and the duration of a zero equals its maturity (5 years).",
+  checks:[{k:"clean",label:"Clean price",ref:ZERO_5Y,tol:5e-7,src:"100 / 1.025^10 = "+ZERO_5Y.toFixed(8)},
+          {k:"macaulay",label:"Macaulay duration",ref:5,tol:5e-7,src:"Zero coupon ⇒ duration = maturity"}]},
+ {id:"neg", name:"6 · Negative yield",
+  f:{issue:"2021-04-01",maturity:"2031-04-01",coupon_pct:"0.25",freq:"1",day_count:"ACT/ACT ISDA",settlement:"2026-12-07",quote_type:"ytm",quote:"-0.35"},
+  talk:"Negative yields (as seen in Europe and Japan) are fully supported: the price rises above 100. Only yields at or below −frequency are rejected.",
+  checks:[{k:"clean",label:"Clean price above par",gt:100,src:"Yield < coupon ⇒ premium"}]},
+ {id:"leap", name:"7 · 29 Feb maturity, end-of-month",
+  f:{issue:"2022-02-28",maturity:"2032-02-29",coupon_pct:"6.25",freq:"2",day_count:"30/360",settlement:"2026-12-07",quote_type:"ytm",quote:"6.10",eom:true},
+  talk:"Leap-day maturity with end-of-month rolls: coupons fall on 31 Aug and 28/29 Feb. Payment dates that land on weekends roll by Modified Following; see the cash-flow table."},
+ {id:"stub", name:"8 · Long first stub (irregular coupon)",
+  f:{issue:"2026-03-01",maturity:"2031-01-15",coupon_pct:"7.5",freq:"2",day_count:"30E/360",settlement:"2026-12-07",quote_type:"clean",quote:"101.25",long_first_stub:true},
+  talk:"Issued off the coupon grid: the first period is long, so the first coupon is larger than the regular 3.75. Compare the first row of the cash-flow table."},
+ {id:"bad", name:"9 · Invalid input is rejected",
+  f:{issue:"2020-01-15",maturity:"2025-01-15",coupon_pct:"6",freq:"2",day_count:"30/360",settlement:"2026-12-07",quote_type:"ytm",quote:"6"},
+  talk:"Settlement after maturity. The engine refuses loudly with a reason instead of returning a wrong number.",
+  expectError:"settlement must be before maturity"},
+ {id:"unid", name:"10 · Unidentifiable yield (30/360 zero-day)",
+  f:{issue:"2000-04-21",maturity:"2027-03-31",coupon_pct:"0",freq:"1",day_count:"30/360",settlement:"2027-03-30",quote_type:"clean",quote:"100"},
+  talk:"30/360 counts 30 → 31 March as zero days, so the price is 100 at every yield. No yield exists; the solver says so instead of inventing one.",
+  expectError:"not identifiable"},
+];
+let current = null;
+
+const sel = $("preset");
+sel.append(el("option", {value:""}, "Custom (enter your own)"));
+for (const p of PRESETS) sel.append(el("option", {value:p.id}, p.name));
+sel.onchange = () => loadPreset(sel.value, true);
+
+function loadPreset(id, run) {
+  current = PRESETS.find(p => p.id === id) || null;
+  $("talk").textContent = current ? current.talk : "Enter any term sheet. All six day counts, four frequencies, stubs, end-of-month rolls and business-day conventions are supported.";
+  if (!current) return;
+  const f = $("f");
+  f.reset();
+  for (const [k, v] of Object.entries(current.f)) {
+    const inp = f.elements[k];
+    if (inp.type === "checkbox") inp.checked = !!v; else inp.value = v;
+  }
+  if (current.f.eom || current.f.long_first_stub) f.querySelector("details.adv").open = true;
+  if (run) price();
+}
+$("f").addEventListener("input", () => { if (current) { current = null; sel.value = ""; $("talk").textContent = "Custom inputs."; } });
+$("f").onsubmit = e => { e.preventDefault(); price(); };
+
+async function post(path, body) {
+  const r = await fetch(path, {method:"POST", body:JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function showError(msg) { const e = $("err"); e.replaceChildren(el("b", {}, "Rejected: "), document.createTextNode(msg)); e.style.display = "block"; }
+
+function renderVerify(res, errMsg) {
+  const box = $("verify"); box.replaceChildren();
+  const rows = [];
+  if (current && current.expectError) {
+    const ok = !!errMsg && errMsg.includes(current.expectError);
+    rows.push([ok, ok ? "Rejected as expected" : "Expected a rejection", "Expected message contains: “" + current.expectError + "”"]);
+  } else if (current && current.checks && res) {
+    for (const c of current.checks) {
+      const got = Number(res[c.k]);
+      const ok = c.gt !== undefined ? got > c.gt : Math.abs(got - c.ref) <= c.tol;
+      rows.push([ok, c.label + ": engine " + res[c.k], c.src]);
+    }
+  }
+  $("verifyCard").hidden = rows.length === 0;
+  for (const [ok, text, sub] of rows) {
+    const r = el("div", {class:"vrow " + (ok ? "ok" : "no")});
+    r.append(el("span", {class:"ic", "aria-hidden":"true"}, ok ? "✓" : "✗"));
+    const t = el("div", {}, (ok ? "Pass · " : "Fail · ") + text); t.append(el("small", {}, sub));
+    r.append(t); box.append(r);
+  }
+}
+
+function kpi(label, value, unit, hero) {
+  const d = el("div", {class:"kpi" + (hero ? " hero" : "")});
+  d.append(el("div", {class:"k"}, label), el("div", {class:"v"}, value + (unit || "")));
+  return d;
+}
+
+async function price() {
+  $("err").style.display = "none";
+  const fd = new FormData($("f"));
+  const body = Object.fromEntries(fd);
+  let res;
+  try { res = await post("/api/price", body); }
+  catch (e) {
+    showError(e.message); renderVerify(null, e.message);
+    $("results").replaceChildren(el("p", {class:"empty"}, "No result: see the message above."));
+    $("chartCard").hidden = $("flowsCard").hidden = true; return;
+  }
+  renderVerify(res, null);
+  const top = el("div", {class:"kpis"});
+  top.append(kpi("Clean price", res.clean, "", true), kpi("Dirty price", res.dirty, "", true),
+             kpi("Accrued interest", res.accrued), kpi("Yield to maturity", res.ytm_pct, " %"));
+  const risk = el("div", {class:"kpis risk", style:"margin-top:10px"});
+  risk.append(kpi("Macaulay duration", res.macaulay, " y"), kpi("Modified duration", res.modified, " y"),
+              kpi("Convexity", res.convexity), kpi("DV01 (per 100)", res.dv01), kpi("Yield elasticity", res.yield_elasticity));
+  const meta = el("div", {class:"meta"});
+  meta.append(el("span", {}, "Computed in " + res.elapsed_us + " µs (schedule + exact Decimal)"),
+              el("span", {}, res.periods_left + " coupon" + (res.periods_left === 1 ? "" : "s") + " remaining"));
+  $("results").replaceChildren(top, risk, meta);
+  drawChart(res); renderFlows(res);
+}
+
+function renderFlows(res) {
+  const t = $("flows"); t.replaceChildren();
+  const h = el("tr"); for (const c of ["Pay date", "Years", "Cash flow", "Discount factor", "Present value"]) h.append(el("th", {}, c));
+  t.append(el("thead")); t.tHead.append(h);
+  const tb = el("tbody");
+  for (const f of res.cashflows) {
+    const r = el("tr");
+    for (const v of [f.pay_date, f.years, f.amount, f.df, f.pv]) r.append(el("td", {}, v));
+    tb.append(r);
+  }
+  t.append(tb);
+  const ft = el("tfoot"), fr = el("tr");
+  fr.append(el("td", {colspan:"4"}, "Sum of present values = dirty price"), el("td", {}, res.pv_total));
+  ft.append(fr); t.append(ft);
+  $("flowsCard").hidden = false;
+}
+
+function niceTicks(lo, hi, n) {
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+function drawChart(res) {
+  const ys = res.curve.yields_pct, exact = res.curve.clean;
+  const y0 = Number(res.ytm_pct), p0 = Number(res.clean), dv01 = Number(res.dv01);
+  const est = ys.map(y => p0 - dv01 * (y - y0) * 100);           // duration (tangent) estimate
+  const W = 680, H = 300, m = {l:58, r:150, t:12, b:38};
+  const all = exact.concat(est);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const xs = v => m.l + (v - ys[0]) / (ys[ys.length - 1] - ys[0]) * (W - m.l - m.r);
+  const yv = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const svg = $("chart"); svg.replaceChildren();
+  const c1 = "var(--series-1)", c2 = "var(--series-2)";
+  for (const t of niceTicks(lo, hi, 5)) {
+    svg.append(sv("line", {x1:m.l, x2:W - m.r, y1:yv(t), y2:yv(t), stroke:"var(--grid)", "stroke-width":1}));
+    svg.append(sv("text", {x:m.l - 8, y:yv(t) + 4, "text-anchor":"end", "font-size":11, fill:"var(--text-secondary)"}, String(Number(t.toFixed(2)))));
+  }
+  for (const t of niceTicks(ys[0], ys[ys.length - 1], 6)) {
+    svg.append(sv("text", {x:xs(t), y:H - m.b + 18, "text-anchor":"middle", "font-size":11, fill:"var(--text-secondary)"}, String(Number(t.toFixed(2))) + "%"));
+  }
+  svg.append(sv("text", {x:(m.l + W - m.r) / 2, y:H - 4, "text-anchor":"middle", "font-size":11, fill:"var(--text-secondary)"}, "Yield to maturity"));
+  const path = arr => arr.map((v, i) => (i ? "L" : "M") + xs(ys[i]).toFixed(1) + " " + yv(v).toFixed(1)).join("");
+  svg.append(sv("path", {d:path(est), fill:"none", stroke:c2, "stroke-width":2, "stroke-dasharray":"6 4", "stroke-linecap":"round"}));
+  svg.append(sv("path", {d:path(exact), fill:"none", stroke:c1, "stroke-width":2, "stroke-linejoin":"round"}));
+  svg.append(sv("circle", {cx:xs(y0), cy:yv(p0), r:5, fill:c1, stroke:"var(--surface-1)", "stroke-width":2}));
+  // direct labels at the right end (identity is never colour alone)
+  const last = ys.length - 1, lx = W - m.r + 8;
+  let la = yv(exact[last]), lb = yv(est[last]); if (Math.abs(la - lb) < 14) { if (la < lb) lb = la + 14; else la = lb + 14; }
+  svg.append(sv("text", {x:lx, y:la + 4, "font-size":11.5, fill:"var(--text-primary)"}, "Exact price"));
+  svg.append(sv("text", {x:lx, y:lb + 4, "font-size":11.5, fill:"var(--text-primary)"}, "Duration estimate"));
+  svg.append(sv("text", {x:xs(y0) + 8, y:yv(p0) - 8, "font-size":11, fill:"var(--text-secondary)"}, "today " + y0.toFixed(3) + "%"));
+  // legend (line keys)
+  const lg = $("legend"); lg.replaceChildren();
+  for (const [name, col, dash] of [["Exact price (convex)", c1, ""], ["Duration estimate (straight line)", c2, "6 4"]]) {
+    const s = el("span"); const k = sv("svg", {width:22, height:8, "aria-hidden":"true"});
+    k.append(sv("line", {x1:1, x2:21, y1:4, y2:4, stroke:col, "stroke-width":2, "stroke-dasharray":dash}));
+    s.append(k, document.createTextNode(name)); lg.append(s);
+  }
+  // crosshair + tooltip
+  const hair = sv("line", {y1:m.t, y2:H - m.b, stroke:"var(--text-secondary)", "stroke-width":1, visibility:"hidden"});
+  const hit = sv("rect", {x:m.l, y:m.t, width:W - m.l - m.r, height:H - m.t - m.b, fill:"transparent", tabindex:0});
+  svg.append(hair, hit);
+  const tip = $("tip");
+  const show = i => {
+    const x = xs(ys[i]); hair.setAttribute("x1", x); hair.setAttribute("x2", x); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", {style:"font-weight:600;margin-bottom:4px"}, "Yield " + ys[i].toFixed(3) + "%"));
+    for (const [name, v, col, dash] of [["Exact", exact[i], c1, ""], ["Duration est.", est[i], c2, "6 4"], ["Convexity gain", exact[i] - est[i], null]]) {
+      const r = el("div", {class:"row"}), lab = el("span");
+      if (col) { const k = sv("svg", {width:14, height:6}); k.append(sv("line", {x1:0, x2:14, y1:3, y2:3, stroke:col, "stroke-width":2, "stroke-dasharray":dash})); lab.append(k); }
+      lab.append(document.createTextNode(name)); r.append(lab, el("strong", {}, v.toFixed(4))); tip.append(r);
+    }
+    const box = svg.getBoundingClientRect(), sx = box.width / W;
+    tip.style.display = "block";
+    const left = x * sx + 12, maxLeft = box.width - tip.offsetWidth - 4;
+    tip.style.left = Math.max(0, left > maxLeft ? x * sx - tip.offsetWidth - 12 : left) + "px";
+    tip.style.top = (m.t * sx) + "px";
+  };
+  let idx = ys.findIndex(y => y >= y0); if (idx < 0) idx = last;
+  hit.onpointermove = e => { const box = svg.getBoundingClientRect(); const px = (e.clientX - box.left) * W / box.width;
+    let best = 0; ys.forEach((y, i) => { if (Math.abs(xs(y) - px) < Math.abs(xs(ys[best]) - px)) best = i; }); idx = best; show(idx); };
+  hit.onpointerleave = hit.onblur = () => { hair.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+  hit.onfocus = () => show(idx);
+  hit.onkeydown = e => { if (e.key === "ArrowRight") idx = Math.min(last, idx + 1); else if (e.key === "ArrowLeft") idx = Math.max(0, idx - 1); else return; e.preventDefault(); show(idx); };
+  // table view
+  const t = $("chartTable"); t.replaceChildren();
+  const hr = el("tr"); for (const c of ["Yield %", "Exact clean", "Duration estimate", "Difference"]) hr.append(el("th", {}, c));
+  t.append(el("thead")); t.tHead.append(hr); const tb = el("tbody");
+  ys.forEach((y, i) => { const r = el("tr"); for (const v of [y.toFixed(3), exact[i].toFixed(6), est[i].toFixed(6), (exact[i] - est[i]).toFixed(6)]) r.append(el("td", {}, v)); tb.append(r); });
+  t.append(tb);
+  $("chartCard").hidden = false;
+}
+
+// ---- throughput
+for (const b of document.querySelectorAll("#speedbtns button")) b.onclick = () => runSpeed(Number(b.dataset.n), b);
+async function runSpeed(n, btn) {
+  for (const b of document.querySelectorAll("#speedbtns button")) { b.disabled = true; b.setAttribute("aria-pressed", b === btn); }
+  $("speed").replaceChildren(el("p", {class:"empty"}, "Running on " + n.toLocaleString() + " bonds…"));
+  try {
+    const s = await post("/api/speed", {n});
+    const k = el("div", {class:"kpis"});
+    k.append(kpi("Price " + n.toLocaleString() + " bonds", s.price_ms + " ms", "", true),
+             kpi("Throughput", (s.price_per_sec / 1e6).toFixed(1) + "M bonds/s", "", true),
+             kpi("Yield solve (all bonds)", s.solve_ms + " ms"),
+             kpi("Risk (DV01, duration, convexity)", s.risk_ms + " ms"));
+    const k2 = el("div", {class:"kpis", style:"margin-top:10px"});
+    k2.append(kpi("Exact Decimal path", s.decimal_us_per_bond + " µs/bond"),
+              kpi("Fast-path speed-up", "≈" + s.speedup.toLocaleString() + "×"),
+              kpi("Max yield error after solve", s.max_yield_error.toExponential(1)),
+              kpi("Parity vs Decimal (" + s.parity_bonds + " real bonds)", "|ΔP| " + s.parity_max_abs_diff.toExponential(1)));
+    const ok = s.parity_max_abs_diff <= 1e-9 && s.unsolved === 0;
+    const v = el("div", {class:"vrow " + (ok ? "ok" : "no"), style:"margin-top:10px"});
+    v.append(el("span", {class:"ic", "aria-hidden":"true"}, ok ? "✓" : "✗"),
+             el("div", {}, (ok ? "Pass · " : "Fail · ") + "fast path agrees with the exact path within 1e-9 and every yield solved"));
+    $("speed").replaceChildren(k, k2, v);
+  } catch (e) { $("speed").replaceChildren(el("p", {class:"empty"}, "Error: " + e.message)); }
+  finally { for (const b of document.querySelectorAll("#speedbtns button")) b.disabled = false; }
+}
+
+sel.value = "excel-price"; loadPreset("excel-price", true);
+</script>
+</body>
+</html>
