@@ -55,6 +55,9 @@ pricing.py       reference pricer, safeguarded Newton yield solver, duration/con
 curve.py         zero curve (log-linear DF), curve pricing, z-spread solver
 fast.py          NumPy kernel: closed-form geometric series, vectorised active-set solver
 demand.py        price elasticity of demand (log-log OLS + CI), revenue and markup helpers
+xirr.py          XIRR (Indian convention) on business-day-adjusted payment dates
+solver.py        safeguarded Newton-bisection shared by the yield, z-spread and XIRR solvers
+dates.py         month arithmetic, end-of-month and leap-year helpers
 batch.py cli.py demo.py bench.py webui.py
 ```
 
@@ -89,4 +92,6 @@ skipped if not installed): exact agreement for ACT/ACT ICMA and for 30/360 away 
 month-end February; every other difference is reproduced to 1e-9 from two documented convention
 choices (fixed c/f regular coupons vs c*yearfrac; coupon-period time vs yearfrac*f with E - A).
 
-See `SUBMISSION.md` for the write-up and `docs/DEFENSE_GUIDE.md` for the bond-math cheat sheet and live-defense Q&A.
+See `SUBMISSION.md` for the write-up, `docs/DEFENSE_GUIDE.md` for the bond-math cheat sheet and live-defense Q&A,
+and `docs/CONVENTION_NOTES.md` for two known convention differences (ICMA long stubs, 30/360 days to
+next coupon), measured, with the exact fix for each.

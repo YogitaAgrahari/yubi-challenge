@@ -40,7 +40,7 @@
 
 **Is anything non-deterministic?** The Decimal path is bit-exact everywhere. The float64 path is deterministic for a fixed binary and CPU; SIMD exp/log may differ in the last bit across CPUs, which is why parity is stated as a tolerance, not equality.
 
-**What did the AI get wrong?** See SUBMISSION.md section 8: overflow to NaN in the solver bracket, price-space Newton divergence, a wrong 30/360 test vector, and the zero-day 30/360 edge case surfaced by Hypothesis.
+**What did the AI get wrong?** See SUBMISSION.md section 8: overflow to NaN in the solver bracket, price-space Newton divergence, a wrong 30/360 test vector, the zero-day 30/360 edge case surfaced by Hypothesis, a batch crash on short CSV rows, and mis-measured benchmarks (cold latency without schedule building, a misquoted bottleneck, a warm-cache 14x claim that is really 4.7x).
 
 **Elasticity assumption?** The brief is silent, so: constant-elasticity demand q = A p^e, estimated by log-log OLS with a t-based confidence interval; revenue impact is exact under that model; the profit-maximising markup p = c e/(1+e) applies only when e < -1.
 
