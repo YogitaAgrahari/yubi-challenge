@@ -1,5 +1,7 @@
 # Yubi Challenge: Problem 1, High-Precision Bond Pricing Engine
 
+[![CI](https://github.com/YogitaAgrahari/yubi-challenge/actions/workflows/ci.yml/badge.svg)](https://github.com/YogitaAgrahari/yubi-challenge/actions/workflows/ci.yml)
+
 Deterministic bond pricing with exact `Decimal` arithmetic (reference path) and a vectorised
 NumPy path for high throughput. Handles term-sheet conventions, day counts, cash-flow
 schedules, market-data (zero curve) pricing, risk measures and price elasticity of demand.
@@ -18,7 +20,7 @@ docker build -t yubi-bond-engine .
 docker run --rm -v "${PWD}/out:/app/out" yubi-bond-engine
 ```
 
-Expected: `DEMO RESULT: PASS`, then `74 passed` (about 35 s from a clean build). Results are
+Expected: `DEMO RESULT: PASS`, then `326 passed` (about 45 s from a clean build). Results are
 written to `out/` (`prices.csv`, `benchmarks.json`, `benchmarks.md`).
 
 **Web calculator** (demo cases with verification, price-yield chart, cash flows, throughput panel),
@@ -68,11 +70,23 @@ flows to arrays for repricing very large books.
 * Accrued: `rate * yearfrac(period start, settle)`; ICMA uses the period ratio.
 * Stubs: first coupon scaled by `days(stub)/days(notional regular period)`.
 * One explicit `Decimal` context (50 digits, half-even) for every public call: bit-identical results.
+* **XIRR (Indian corporate-bond convention)**, reported next to the street yield: annual
+  compounding over actual days/365 to the business-day-adjusted payment dates, i.e. Excel `XIRR`
+  on the cash-flow table (`src/bondengine/xirr.py`). For coupons paid more than once a year it is
+  close to the street yield compounded annually; holidays that delay a payment lower it.
+* Holiday calendars are injected, never guessed: `--calendar IN` (CLI), a `calendar` column (CSV)
+  or the web form loads `data/holidays_in_sample.csv`. That file holds only fixed-date Indian
+  market holidays (26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec); load the official NSE/RBI list for
+  production via `Calendar.from_csv`.
 
 ## Tests
 
 `make test` or `PYTHONPATH=src python -m pytest`. Property tests (Hypothesis, `derandomize=True`)
 cover round-trips, par, monotonicity, pull-to-par, risk vs finite differences, Decimal/NumPy
 parity (<=1e-9), schedules and calendars. `HYPOTHESIS_PROFILE=deep` runs 10x more examples.
+`tests/test_quantlib_crosscheck.py` compares 240 seeded random bonds with QuantLib 1.44 (pinned;
+skipped if not installed): exact agreement for ACT/ACT ICMA and for 30/360 away from the 31st and
+month-end February; every other difference is reproduced to 1e-9 from two documented convention
+choices (fixed c/f regular coupons vs c*yearfrac; coupon-period time vs yearfrac*f with E - A).
 
 See `SUBMISSION.md` for the write-up and `docs/DEFENSE_GUIDE.md` for the bond-math cheat sheet and live-defense Q&A.
