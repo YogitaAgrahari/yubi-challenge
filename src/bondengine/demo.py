@@ -51,12 +51,13 @@ def run(out_dir: str = "out", quick: bool = False) -> int:
 
     _section("2. Batch pricing: data/sample_bonds.csv -> out/prices.csv")
     rows = price_csv(ROOT / "data" / "sample_bonds.csv", out / "prices.csv")
-    print(f"  {'id':<30}{'clean':>14}{'ytm %':>12}{'mod.dur':>10}{'dv01':>10}")
+    print(f"  {'id':<30}{'clean':>14}{'ytm %':>12}{'xirr %':>12}{'mod.dur':>10}{'dv01':>10}")
     for r in rows:
         if r["error"]:
             print(f"  {r['id']:<30} REJECTED: {r['error']}")
         else:
-            print(f"  {r['id']:<30}{float(r['clean']):>14.6f}{float(r['ytm_pct']):>12.6f}"
+            xr = f"{float(r['xirr_pct']):>12.6f}" if r["xirr_pct"] else f"{'-':>12}"
+            print(f"  {r['id']:<30}{float(r['clean']):>14.6f}{float(r['ytm_pct']):>12.6f}{xr}"
                   f"{float(r['modified']):>10.4f}{float(r['dv01']):>10.5f}")
 
     _section("3. Market-data pricing: zero curve + z-spread (data/sample_curve.csv)")

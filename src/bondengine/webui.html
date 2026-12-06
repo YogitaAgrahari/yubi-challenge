@@ -116,6 +116,8 @@ details.data{margin-top:8px;font-size:.82rem}details.data summary{cursor:pointer
           <option value="ModifiedFollowing">Modified Following</option><option value="Following">Following</option>
           <option value="Preceding">Preceding</option><option value="ModifiedPreceding">Modified Preceding</option>
           <option value="Unadjusted">Unadjusted</option></select></label>
+        <label style="margin-top:10px">Holiday calendar<select name="calendar">
+          <option value="WEEKENDS">Weekends only</option><option value="IN">India (sample: fixed-date market holidays)</option></select></label>
       </details>
       <button class="primary" type="submit">Price bond</button>
     </form>
@@ -202,11 +204,15 @@ const PRESETS = [
  {id:"stub", name:"8 · Long first stub (irregular coupon)",
   f:{issue:"2026-03-01",maturity:"2031-01-15",coupon_pct:"7.5",freq:"2",day_count:"30E/360",settlement:"2026-12-07",quote_type:"clean",quote:"101.25",long_first_stub:true},
   talk:"Issued off the coupon grid: the first period is long, so the first coupon is larger than the regular 3.75. Compare the first row of the cash-flow table."},
- {id:"bad", name:"9 · Invalid input is rejected",
+ {id:"ncd", name:"9 · Indian NCD: XIRR + holiday calendar",
+  f:{issue:"2024-01-26",maturity:"2029-01-26",coupon_pct:"9.10",freq:"1",day_count:"ACT/ACT ISDA",settlement:"2026-12-07",quote_type:"clean",quote:"101.50",calendar:"IN"},
+  talk:"Indian corporate bonds are quoted on XIRR: annual compounding over actual days/365 to the actual payment dates. Coupons fall on Republic Day (26 Jan), so each payment rolls to the next business day (see the cash-flow table) and XIRR sits below the street yield, which only counts coupon periods.",
+  checks:[{k:"xirr_pct",label:"XIRR below street yield",ltField:"ytm_pct",src:"Later actual payments ⇒ lower annualised return"}]},
+ {id:"bad", name:"10 · Invalid input is rejected",
   f:{issue:"2020-01-15",maturity:"2025-01-15",coupon_pct:"6",freq:"2",day_count:"30/360",settlement:"2026-12-07",quote_type:"ytm",quote:"6"},
   talk:"Settlement after maturity. The engine refuses loudly with a reason instead of returning a wrong number.",
   expectError:"settlement must be before maturity"},
- {id:"unid", name:"10 · Unidentifiable yield (30/360 zero-day)",
+ {id:"unid", name:"11 · Unidentifiable yield (30/360 zero-day)",
   f:{issue:"2000-04-21",maturity:"2027-03-31",coupon_pct:"0",freq:"1",day_count:"30/360",settlement:"2027-03-30",quote_type:"clean",quote:"100"},
   talk:"30/360 counts 30 → 31 March as zero days, so the price is 100 at every yield. No yield exists; the solver says so instead of inventing one.",
   expectError:"not identifiable"},
@@ -228,7 +234,7 @@ function loadPreset(id, run) {
     const inp = f.elements[k];
     if (inp.type === "checkbox") inp.checked = !!v; else inp.value = v;
   }
-  if (current.f.eom || current.f.long_first_stub) f.querySelector("details.adv").open = true;
+  if (current.f.eom || current.f.long_first_stub || current.f.calendar) f.querySelector("details.adv").open = true;
   if (run) price();
 }
 $("f").addEventListener("input", () => { if (current) { current = null; sel.value = ""; $("talk").textContent = "Custom inputs."; } });
@@ -252,7 +258,8 @@ function renderVerify(res, errMsg) {
   } else if (current && current.checks && res) {
     for (const c of current.checks) {
       const got = Number(res[c.k]);
-      const ok = c.gt !== undefined ? got > c.gt : Math.abs(got - c.ref) <= c.tol;
+      const ok = c.ltField !== undefined ? got < Number(res[c.ltField])
+               : c.gt !== undefined ? got > c.gt : Math.abs(got - c.ref) <= c.tol;
       rows.push([ok, c.label + ": engine " + res[c.k], c.src]);
     }
   }
@@ -283,9 +290,10 @@ async function price() {
     $("chartCard").hidden = $("flowsCard").hidden = true; return;
   }
   renderVerify(res, null);
-  const top = el("div", {class:"kpis"});
+  const top = el("div", {class:"kpis risk"});
   top.append(kpi("Clean price", res.clean, "", true), kpi("Dirty price", res.dirty, "", true),
-             kpi("Accrued interest", res.accrued), kpi("Yield to maturity", res.ytm_pct, " %"));
+             kpi("Accrued interest", res.accrued), kpi("Yield to maturity (street)", res.ytm_pct, " %"),
+             kpi("XIRR (India, ACT/365)", res.xirr_pct === "" ? "n/a" : res.xirr_pct, res.xirr_pct === "" ? "" : " %"));
   const risk = el("div", {class:"kpis risk", style:"margin-top:10px"});
   risk.append(kpi("Macaulay duration", res.macaulay, " y"), kpi("Modified duration", res.modified, " y"),
               kpi("Convexity", res.convexity), kpi("DV01 (per 100)", res.dv01), kpi("Yield elasticity", res.yield_elasticity));

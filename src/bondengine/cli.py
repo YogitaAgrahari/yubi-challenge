@@ -8,25 +8,32 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from .batch import price_csv
+from .batch import calendar_for, price_csv
 from .bond import Bond
 from .businessdays import BusinessDayConvention
 from .daycount import DayCount
 from .pricing import price_bond
+from .xirr import xirr_from_dirty
 
 
 def _cmd_price(a: argparse.Namespace) -> int:
     bond = Bond(issue=date.fromisoformat(a.issue), maturity=date.fromisoformat(a.maturity),
                 coupon=Decimal(a.coupon_pct) / 100, freq=a.freq, day_count=DayCount.parse(a.day_count),
-                eom=a.eom, long_first_stub=a.long_first_stub, bdc=BusinessDayConvention.parse(a.bdc))
+                eom=a.eom, long_first_stub=a.long_first_stub, bdc=BusinessDayConvention.parse(a.bdc),
+                calendar=calendar_for(a.calendar))
     if a.ytm_pct is not None:
         qt, val = "ytm", Decimal(a.ytm_pct) / 100
     elif a.clean is not None:
         qt, val = "clean", Decimal(a.clean)
     else:
         qt, val = "dirty", Decimal(a.dirty)
-    r = price_bond(bond, date.fromisoformat(a.settlement), qt, val).quantized(a.places)
-    r["ytm_pct"] = str((Decimal(r["ytm"]) * 100).quantize(Decimal(1).scaleb(-a.places)))
+    settle = date.fromisoformat(a.settlement)
+    res = price_bond(bond, settle, qt, val)
+    r = res.quantized(a.places)
+    q = Decimal(1).scaleb(-a.places)
+    r["ytm_pct"] = str((Decimal(r["ytm"]) * 100).quantize(q))
+    xr = xirr_from_dirty(bond, settle, res.dirty)
+    r["xirr_pct"] = "" if xr is None else str((xr * 100).quantize(q))
     if a.json:
         print(json.dumps(r, indent=2))
     else:
@@ -64,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--eom", action="store_true")
     p.add_argument("--long-first-stub", action="store_true")
     p.add_argument("--bdc", default="ModifiedFollowing")
+    p.add_argument("--calendar", default="WEEKENDS", help="holiday calendar: WEEKENDS or IN (Indian sample)")
     p.add_argument("--places", type=int, default=6)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=_cmd_price)

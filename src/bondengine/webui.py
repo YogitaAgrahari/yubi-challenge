@@ -15,12 +15,14 @@ from pathlib import Path
 
 import numpy as np
 
+from .batch import calendar_for
 from .bench import random_book
 from .bond import Bond
 from .businessdays import BusinessDayConvention
 from .daycount import DayCount
 from .fast import BondBook, dirty_from_yield, risk_bump, yield_from_dirty
 from .pricing import CTX, price_bond, price_from_yield, remaining_flows
+from .xirr import xirr_from_dirty
 
 PAGE = Path(__file__).with_name("webui.html").read_text(encoding="utf-8")
 Q6 = Decimal("1e-6")
@@ -44,7 +46,8 @@ def compute(body: dict) -> dict:
                 coupon=Decimal(body["coupon_pct"]) / 100, freq=int(body["freq"]),
                 day_count=DayCount.parse(body["day_count"]), eom=_flag(body.get("eom")),
                 long_first_stub=_flag(body.get("long_first_stub")),
-                bdc=BusinessDayConvention.parse(body.get("bdc") or "ModifiedFollowing"))
+                bdc=BusinessDayConvention.parse(body.get("bdc") or "ModifiedFollowing"),
+                calendar=calendar_for(body.get("calendar")))
     settle = date.fromisoformat(body["settlement"])
     qt = body["quote_type"]
     value = Decimal(body["quote"]) / 100 if qt == "ytm" else Decimal(body["quote"])
@@ -54,6 +57,8 @@ def compute(body: dict) -> dict:
     r = res.quantized(6)
     r["ytm_pct"] = str((Decimal(r["ytm"]) * 100).quantize(Q6))
     r["elapsed_us"] = round(elapsed_us, 1)
+    xr = xirr_from_dirty(bond, settle, res.dirty)      # Indian corporate-bond convention
+    r["xirr_pct"] = "" if xr is None else str((xr * 100).quantize(Q6))
 
     # Remaining cash flows, discounted at the solved yield (exact Decimal). Sum of PV == dirty.
     fl = remaining_flows(bond, settle)

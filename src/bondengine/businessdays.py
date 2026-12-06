@@ -1,9 +1,11 @@
 """Business-day calendars and roll conventions."""
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import Enum
+from pathlib import Path
 
 
 class BusinessDayConvention(str, Enum):
@@ -29,6 +31,16 @@ class Calendar:
     name: str = "WEEKENDS"
     holidays: frozenset = frozenset()
     weekend: frozenset = frozenset({5, 6})  # Saturday, Sunday
+
+    @classmethod
+    def from_csv(cls, path, name: str | None = None) -> "Calendar":
+        """Load holidays from a CSV with an ISO ``date`` column (e.g. an exchange's published list)."""
+        with open(path, newline="", encoding="utf-8") as fh:
+            days = frozenset(date.fromisoformat(r["date"].strip())
+                             for r in csv.DictReader(fh) if (r.get("date") or "").strip())
+        if not days:
+            raise ValueError(f"no holidays found in {path}")
+        return cls(name=name or Path(path).stem, holidays=days)
 
     def is_business_day(self, d: date) -> bool:
         return d.weekday() not in self.weekend and d not in self.holidays
