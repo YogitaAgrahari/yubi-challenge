@@ -1,0 +1,38 @@
+name: CI
+
+# Runs exactly what README's one-command routine runs (make run == these two docker commands),
+# on a clean machine, so a green badge proves the build is reproducible from the repo alone.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (pinned base image and dependencies)
+        run: docker build -t yubi-bond-engine .
+
+      - name: End-to-end run (demo + full test suite), must finish in under 3 minutes
+        run: |
+          mkdir -p out
+          start=$(date +%s)
+          docker run --rm -v "$PWD/out:/app/out" yubi-bond-engine | tee run.log
+          elapsed=$(( $(date +%s) - start ))
+          echo "end-to-end run: ${elapsed}s"
+          grep -q "DEMO RESULT: PASS" run.log
+          test "$elapsed" -lt 180
+
+      - name: Deep property tests (1,500 examples per property)
+        run: docker run --rm -e HYPOTHESIS_PROFILE=deep yubi-bond-engine python -m pytest
+
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: out/
