@@ -10,8 +10,27 @@ schedules, market-data (zero curve) pricing, risk measures and price elasticity 
 make run          # builds the Docker image, runs the demo on sample data, then the full test suite
 ```
 
-No Docker: `make local`. Web calculator: `make ui` (http://localhost:8000).
-Results are written to `out/` (`prices.csv`, `benchmarks.json`, `benchmarks.md`).
+`make run` is exactly these two Docker commands (use them directly where `make` is not installed,
+e.g. Windows PowerShell; run from the repository root):
+
+```bash
+docker build -t yubi-bond-engine .
+docker run --rm -v "${PWD}/out:/app/out" yubi-bond-engine
+```
+
+Expected: `DEMO RESULT: PASS`, then `74 passed` (about 35 s from a clean build). Results are
+written to `out/` (`prices.csv`, `benchmarks.json`, `benchmarks.md`).
+
+**Web calculator** (demo cases with verification, price-yield chart, cash flows, throughput panel),
+then open http://localhost:8000:
+
+```bash
+make ui           # or: docker run --rm -p 8000:8000 yubi-bond-engine python -m bondengine serve --host 0.0.0.0 --port 8000
+```
+
+**Tests only:** `make test`, or `docker run --rm yubi-bond-engine python -m pytest`
+(add `-e HYPOTHESIS_PROFILE=deep` after `--rm` for 1,500 examples per property).
+Without Docker (Python 3.12): `make local`.
 
 ## CLI
 
