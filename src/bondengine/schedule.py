@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 from .businessdays import WEEKENDS, BusinessDayConvention, Calendar
 from .dates import add_months, is_last_day_of_month
@@ -28,6 +29,15 @@ class Period:
         return self.start != self.ref_start
 
 
+# Schedules depend only on the term sheet, and a book holds many positions in the same bond, so
+# they are memoised by term-sheet key (every argument is hashable: dates, ints, enums, a frozen
+# Calendar).  The result is a tuple of frozen Periods, so sharing it is safe.  Bounded: a 30y
+# monthly schedule is 360 periods, so 4,096 term sheets cap the cache at tens of MB.
+# build_schedule.__wrapped__ is the uncached builder; build_schedule.cache_info() reports hits.
+SCHEDULE_CACHE_SIZE = 4096
+
+
+@lru_cache(maxsize=SCHEDULE_CACHE_SIZE)
 def build_schedule(issue: date, maturity: date, freq: int, *, eom: bool = False,
                    long_first_stub: bool = False, calendar: Calendar = WEEKENDS,
                    bdc: BusinessDayConvention = BusinessDayConvention.MODIFIED_FOLLOWING
