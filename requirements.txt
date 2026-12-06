@@ -6,3 +6,4 @@ iniconfig==2.3.0
 packaging==26.3
 pluggy==1.6.0
 sortedcontainers==2.4.0
+QuantLib==1.44
